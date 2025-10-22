@@ -74,23 +74,6 @@ def get_stats(nodes: list[StorageNode], extra_stats: bool) -> dict[int, dict]:
         ):
             stats[row[0]]["corrupt"] = row[1]
 
-        # Suspect counts
-        for row in (
-            StorageNode.select(
-                StorageNode.id,
-                pw.fn.COUNT(ArchiveFileCopy.id),
-            )
-            .join(ArchiveFileCopy, pw.JOIN.LEFT_OUTER)
-            .where(
-                ArchiveFileCopy.has_file == "M",
-                ArchiveFileCopy.wants_file == "Y",
-                StorageNode.id << nodes,
-            )
-            .group_by(StorageNode.id)
-            .tuples()
-        ):
-            stats[row[0]]["suspect"] = row[1]
-
         # Missing counts
         for row in (
             StorageNode.select(
@@ -107,31 +90,6 @@ def get_stats(nodes: list[StorageNode], extra_stats: bool) -> dict[int, dict]:
             .tuples()
         ):
             stats[row[0]]["missing"] = row[1]
-
-    # Some post-processing
-    for node in nodes:
-        node_stats = stats[node.id]
-        if "count" not in node_stats or not node_stats["count"]:
-            stats[node.id]["count"] = 0
-
-        if node_stats.get("size"):
-            if node.max_total_gb:
-                percent = 100.0 * node_stats["size"] / node.max_total_gb / 2**30
-                stats[node.id]["percent"] = f"{percent:5.2f}"
-            else:
-                stats[node.id]["percent"] = "-"
-            stats[node.id]["size"] = pretty_bytes(node_stats["size"])
-        else:
-            stats[node.id]["size"] = "-"
-            stats[node.id]["percent"] = "-"
-
-        if extra_stats:
-            if "corrupt" not in node_stats or not node_stats["corrupt"]:
-                stats[node.id]["corrupt"] = "-"
-            if "suspect" not in node_stats or not node_stats["suspect"]:
-                stats[node.id]["suspect"] = "-"
-            if "missing" not in node_stats or not node_stats["missing"]:
-                stats[node.id]["missing"] = "-"
 
     return stats
 
